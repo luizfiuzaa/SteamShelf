@@ -1,7 +1,12 @@
-name: Publicar demonstração no Pages
+name: Direcionar Pages para o SteamShelf
 
 on:
   workflow_dispatch:
+    inputs:
+      production_url:
+        description: URL de produção do seu projeto SteamShelf na Vercel
+        type: string
+        required: true
 
 concurrency:
   group: pages
@@ -13,21 +18,34 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build -- --preset github_pages
+      - name: Verificar o servidor e gerar o redirecionamento
         env:
-          NUXT_APP_BASE_URL: /${{ github.event.repository.name }}/
+          PRODUCTION_URL: ${{ inputs.production_url }}
+        run: |
+          set -euo pipefail
+          [[ "$PRODUCTION_URL" =~ ^https://[a-z0-9-]+\.vercel\.app/?$ ]]
+          url="${PRODUCTION_URL%/}/"
+          curl --fail --silent --show-error --max-time 30 "$url" -o home.html
+          grep -q 'SteamShelf' home.html
+          code=$(curl --silent --show-error --max-time 30 -o response.json -w '%{http_code}' \
+            -H 'Content-Type: application/json' --data '{"profile":"invalid"}' "${url}api/library")
+          [[ "$code" == 400 ]]
+          grep -q 'SteamID64' response.json
+          mkdir site
+          cat > site/index.html <<EOF
+          <!doctype html>
+          <html lang="pt-BR">
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta http-equiv="refresh" content="0;url=$url">
+          <link rel="canonical" href="$url">
+          <title>SteamShelf</title>
+          <a href="$url">Abrir o SteamShelf</a>
+          </html>
+          EOF
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: .output/public
+          path: site
 
   deploy:
     needs: build

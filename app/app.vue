@@ -6,20 +6,20 @@ import {
 } from '@lucide/vue'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '~/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
 import type { Game, Library } from '~~/shared/types'
 import type { Filters, Sort, Status } from '~/utils/library'
-import { demo } from '~/data/demo'
 
 const baseURL = useRuntimeConfig().app.baseURL
-const demoOnly = useState('demo-only', () => Boolean(import.meta.prerender))
 useHead({
   link: [{ rel: 'icon', type: 'image/svg+xml', href: baseURL + 'mark.svg' }],
   meta: [{ property: 'og:image', content: baseURL + 'sunset.webp' }],
 })
-const library = shallowRef<Library>(demo)
-const profile = computed(() => library.value.profile)
+const library = shallowRef<Library>()
+const profile = computed(() => library.value?.profile)
+const changingProfile = ref(false)
+const autoConnect = ref(true)
 const favorites = ref(new Set<number>())
 const avatarMissing = ref(false)
 const light = ref(false)
@@ -31,10 +31,10 @@ const selected = ref<Game>()
 const drawn = ref(false)
 const modalOpen = ref(false)
 const limit = ref(36)
-const results = computed(() => filterGames(library.value.games, filters, favorites.value))
+const results = computed(() => filterGames(library.value?.games ?? [], filters, favorites.value))
 watch(results, () => { limit.value = 36 })
 const stats = computed(() => {
-  const games = library.value.games
+  const games = library.value?.games ?? []
   return [
     { label: 'Total de jogos', icon: Gamepad2, value: games.length },
     { label: 'Não jogados', icon: CircleDashed, value: games.filter(g => !g.minutes).length },
@@ -51,6 +51,7 @@ function switchPage(showFavorites: boolean) {
   filters.favorites = showFavorites
 }
 function connect(next: Library) {
+  changingProfile.value = false
   library.value = next
   avatarMissing.value = false
   clearFilters()
@@ -58,18 +59,25 @@ function connect(next: Library) {
   filters.sort = 'Ordem padrão'
   favorites.value = new Set()
   try {
-    const ids = JSON.parse(localStorage.getItem('favorites:' + profile.value.id) || '[]')
+    const ids = JSON.parse(localStorage.getItem('favorites:' + next.profile.id) || '[]')
     if (Array.isArray(ids)) favorites.value = new Set(ids)
   } catch { /* O navegador pode bloquear o armazenamento local. */ }
 }
+function disconnect() {
+  autoConnect.value = false
+  changingProfile.value = false
+  library.value = undefined
+  selected.value = undefined
+  favorites.value.clear()
+}
 function toggleFavorite(id: number) {
+  if (!profile.value) return
   if (!favorites.value.delete(id)) favorites.value.add(id)
   try {
     localStorage.setItem('favorites:' + profile.value.id, JSON.stringify([...favorites.value]))
   } catch { /* Os favoritos continuam disponíveis nesta sessão. */ }
 }
 onMounted(() => {
-  connect(library.value)
   try { light.value = localStorage.getItem('theme') === 'light' } catch {}
 })
 watch(light, value => {
@@ -83,6 +91,7 @@ function show(game?: Game) {
   modalOpen.value = Boolean(selected.value)
 }
 function download(format: 'json' | 'md') {
+  if (!profile.value) return
   const content = serialize(format, profile.value, results.value, filters)
   const type = format === 'json' ? 'application/json' : 'text/markdown'
   const link = document.createElement('a')
@@ -94,11 +103,11 @@ function download(format: 'json' | 'md') {
 </script>
 
 <template>
-  <a class="skip" href="#biblioteca">Ir para os jogos</a>
+  <a v-if="library" class="skip" href="#biblioteca">Ir para os jogos</a>
   <header class="top">
     <div class="wrap bar">
       <div class="brand"><img :src="baseURL + 'mark.svg'" alt="" width="36" height="32"><span>Steam<b>Shelf</b></span></div>
-      <nav aria-label="Coleção">
+      <nav v-if="library" aria-label="Coleção">
         <button :aria-pressed="!filters.favorites" @click="switchPage(false)"><LibraryBig />Biblioteca</button>
         <button :aria-pressed="filters.favorites" @click="switchPage(true)"><Heart />Favoritos</button>
       </nav>
@@ -106,12 +115,31 @@ function download(format: 'json' | 'md') {
         <button class="theme" :aria-label="light ? 'Ativar tema escuro' : 'Ativar tema claro'" @click="light = !light">
           <Moon v-if="light" /><Sun v-else />
         </button>
-        <SteamConnect v-if="!demoOnly" :current="profile.id" @connect="connect" @disconnect="connect(demo)" />
+        <Dialog v-if="profile" v-model:open="changingProfile">
+          <DialogTrigger as-child>
+            <Button class="connect" variant="outline"><SteamIcon />Trocar perfil</Button>
+          </DialogTrigger>
+          <DialogContent class="steam-modal">
+            <DialogTitle>Trocar perfil</DialogTitle>
+            <DialogDescription>Consulte outra biblioteca ou atualize os dados do perfil atual.</DialogDescription>
+            <SteamConnect :current="profile.id" @connect="connect" @disconnect="disconnect" />
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   </header>
 
-  <main class="wrap">
+  <main v-if="!library || !profile" class="wrap welcome">
+    <section class="login-panel">
+      <div class="login-art"></div>
+      <div class="login-body">
+        <h1>Sua biblioteca Steam</h1>
+        <p>Consulte seus jogos, sorteie o próximo e exporte sua lista. O perfil e os detalhes dos jogos devem estar públicos.</p>
+        <SteamConnect :auto="autoConnect" @connect="connect" />
+      </div>
+    </section>
+  </main>
+  <main v-else class="wrap">
     <section class="profile" aria-label="Perfil da Steam" data-enter>
       <div class="avatar">
         <img v-if="!avatarMissing" :src="profile.avatar" :alt="'Avatar de ' + profile.name" @error="avatarMissing = true">
@@ -120,8 +148,7 @@ function download(format: 'json' | 'md') {
       <div class="details">
         <div class="identity">
           <strong :title="profile.name">{{ profile.name }}</strong>
-          <span v-if="profile.id === 'demo'" class="demo"><SteamIcon />Demonstração</span>
-          <a v-else :href="'https://steamcommunity.com/profiles/' + profile.id" target="_blank" rel="noopener noreferrer">
+          <a :href="'https://steamcommunity.com/profiles/' + profile.id" target="_blank" rel="noopener noreferrer">
             <SteamIcon />Ver perfil <ArrowUpRight />
           </a>
         </div>

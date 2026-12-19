@@ -105,7 +105,7 @@ nav button[aria-pressed=true]::after { transform: scaleX(1); }
 .details { min-width: 0; }
 .identity { gap: 14px; }
 .identity strong { font: 700 33px/1.15 var(--display); letter-spacing: -1.3px; max-width: 37vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.identity a, .demo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #e1e3e9; padding: 4px 9px; border: 1px solid #ffffff24; background: #ffffff0b; border-radius: 7px; }
+.identity a { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #e1e3e9; padding: 4px 9px; border: 1px solid #ffffff24; background: #ffffff0b; border-radius: 7px; }
 .identity a:hover { background: #ffffff29; }
 .identity svg { width: 14px; height: 14px; }
 .stats { margin-top: 22px; }
@@ -176,6 +176,12 @@ h1 span { border-radius: 8px; background: var(--hover); color: var(--muted); pad
 [data-slot=dialog-close] { top: 9px; right: 9px; width: 40px; height: 40px; display: grid; place-items: center; }
 [data-slot=dialog-title] { font: 700 24px/1.2 var(--display); letter-spacing: -.7px; }
 [data-slot=dialog-description], .help { color: var(--muted); line-height: 1.6; }
+.welcome { display: grid; place-items: center; padding-block: clamp(24px, 5vh, 70px); min-height: calc(100svh - 77px); }
+.login-panel { width: min(100%, 530px); overflow: hidden; border: 1px solid var(--line); background: var(--panel); border-radius: 18px; }
+.login-art { aspect-ratio: 3 / 1; background: url(/sunset.webp) center / cover; }
+.login-body { padding: clamp(20px, 4vw, 36px); }
+.login-body > p { margin-block: 10px 18px; color: var(--muted); line-height: 1.6; }
+.login-body .connect-form [type=submit] { height: 48px; }
 .connect-form { display: grid; gap: 10px; }
 .connect-form input { height: 44px; background: var(--bg); border-radius: 8px; }
 .connect-form label { margin-top: 7px; font-weight: 550; }
@@ -217,6 +223,8 @@ h1 span { border-radius: 8px; background: var(--hover); color: var(--muted); pad
   .identity strong, h1 { font-size: 28px; }
 }
 @media (max-width: 750px) {
+  .bar:not(:has(nav)) { height: 64px; padding-block: 0; }
+  .welcome { min-height: calc(100svh - 65px); }
   .bar { flex-wrap: wrap; height: auto; gap: 0; padding-top: 10px; }
   nav { order: 3; height: 48px; width: 100%; gap: 28px; margin-top: 5px; }
   .brand { font-size: 22px; gap: 7px; }

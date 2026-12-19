@@ -14,12 +14,12 @@ npm ci
 npm run dev
 ```
 
-Abra [localhost:3000](http://localhost:3000). A demonstração tem um perfil fictício, 36 jogos e tempos de jogo simulados. Não requer chave.
+Abra [localhost:3000](http://localhost:3000). A biblioteca só aparece após a consulta à Steam.
 
 ## Consultar a Steam
 
 1. Obtenha uma [chave pessoal da Steam Web API](https://steamcommunity.com/dev/apikey).
-2. Em uma instalação local de confiança, selecione **Conectar Steam** e informe o SteamID64 ou o link do perfil, junto com a chave. Exemplos de formatos aceitos são `https://steamcommunity.com/id/apelido/` e `https://steamcommunity.com/profiles/76561198000000000/`.
+2. Na sua instalação de confiança, informe o SteamID64 ou o link do perfil e a chave. Selecione **Carregar biblioteca**. Exemplos de formatos aceitos são `https://steamcommunity.com/id/apelido/` e `https://steamcommunity.com/profiles/76561198000000000/`.
 3. Mantenha o perfil, os detalhes dos jogos e o tempo de jogo visíveis para a consulta. A chave identifica a aplicação e o link identifica o jogador.
 
 Para evitar preencher a chave em cada consulta, copie `.env.example` para `.env` na raiz e reinicie o Nuxt.
@@ -52,19 +52,14 @@ npm run preview
 
 Em produção, configure as variáveis no ambiente do servidor e execute `node .output/server/index.mjs`. A consulta real exige um servidor Nuxt. O comando de build não incorpora o arquivo `.env` às configurações privadas de execução.
 
-### Publicar a demonstração no GitHub Pages
+### Publicar na Vercel
 
-O [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) hospeda arquivos estáticos. A demonstração inclui as capas, a busca, os filtros, os favoritos, o sorteio e a exportação. Ela não solicita uma chave nem executa a rota `POST /api/library`. Para consultar perfis reais, publique a aplicação completa em um serviço com suporte ao servidor Node.js e configure `NUXT_STEAM_API_KEY` no servidor.
+Importe o repositório como um projeto Nuxt na Vercel. Use Node.js 24, a raiz do repositório e o comando `npm run build`. Mantenha a saída padrão do Nuxt para incluir a função `POST /api/library`. Sem a variável `NUXT_STEAM_API_KEY`, o formulário pede a chave a cada consulta. Configure uma chave fixa apenas em uma instância com acesso restrito.
 
-Em uma conta pessoal, [o Pages para repositórios privados exige GitHub Pro](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site). No plano Free, use um repositório público. O site pode ficar acessível ao público mesmo que o código seja privado.
+### Manter o endereço do GitHub Pages
 
-1. Envie o [workflow de publicação](.github/workflows/pages.yml) e as alterações do aplicativo para a branch `main`.
-2. Em **Settings → Pages → Build and deployment**, selecione **GitHub Actions** em **Source**.
-3. Em **Actions → Publicar demonstração no Pages**, clique em **Run workflow**, selecione `main` e confirme.
-4. Abra o endereço exibido na etapa de publicação. Para este projeto, o endereço padrão é `https://luizfiuzaa.github.io/SteamShelf/`.
-
-Repita o passo 3 para atualizar a demonstração. O workflow executa os testes, usa o [preset do Nuxt para GitHub Pages](https://nuxt.com/deploy/github-pages) e publica somente `.output/public`. Nenhum segredo da Steam é necessário.
+O [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) hospeda arquivos estáticos. Para encaminhar visitantes à aplicação completa, selecione **GitHub Actions** em **Settings → Pages → Source**. Em **Actions → Direcionar Pages para o SteamShelf**, execute **Run workflow** na `main` com a URL de produção estável do seu projeto (`https://…vercel.app`). O [workflow](.github/workflows/pages.yml) verifica a página e a rota da biblioteca antes de publicar o redirecionamento. A chave da Steam nunca entra no workflow.
 
 ## Créditos
 
-A integração usa [ISteamUser](https://partner.steamgames.com/doc/webapi/ISteamUser) e [IPlayerService](https://partner.steamgames.com/doc/webapi/IPlayerService). As capas locais da demonstração vêm da CDN da Steam e pertencem aos respectivos titulares. Para outros jogos o navegador consulta a CDN e tenta a imagem horizontal se faltar a capa vertical. SteamShelf é um projeto independente, sem afiliação com a Valve.
+A integração usa [ISteamUser](https://partner.steamgames.com/doc/webapi/ISteamUser) e [IPlayerService](https://partner.steamgames.com/doc/webapi/IPlayerService). As capas vêm da CDN da Steam e pertencem aos respectivos titulares. O navegador tenta a imagem horizontal se faltar a capa vertical. SteamShelf é um projeto independente, sem afiliação com a Valve.
