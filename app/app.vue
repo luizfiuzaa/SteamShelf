@@ -18,6 +18,9 @@ useHead({
 })
 const library = shallowRef<Library>()
 const profile = computed(() => library.value?.profile)
+const profileStyle = computed(() => profile.value?.background
+  ? { '--profile-background': `url("${profile.value.background.replace(/["\\\\]/g, '')}")` }
+  : {})
 const changingProfile = ref(false)
 const autoConnect = ref(true)
 const favorites = ref(new Set<number>())
@@ -140,7 +143,7 @@ function download(format: 'json' | 'md') {
     </section>
   </main>
   <main v-else class="wrap">
-    <section class="profile" aria-label="Perfil da Steam" data-enter>
+    <section class="profile" :style="profileStyle" aria-label="Perfil da Steam" data-enter>
       <div class="avatar">
         <img v-if="!avatarMissing" :src="profile.avatar" :alt="'Avatar de ' + profile.name" @error="avatarMissing = true">
         <Gamepad2 v-else />

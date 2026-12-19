@@ -6,6 +6,6 @@ export interface Game {
 }
 
 export interface Library {
-  profile: { id: string, name: string, avatar: string }
+  profile: { id: string, name: string, avatar: string, background: string | null }
   games: Game[]
 }
