@@ -18,9 +18,22 @@ useHead({
 })
 const library = shallowRef<Library>()
 const profile = computed(() => library.value?.profile)
-const profileStyle = computed(() => profile.value?.background
-  ? { '--profile-background': `url("${profile.value.background.replace(/["\\\\]/g, '')}")` }
+const background = ref<string | null>(null)
+const profileStyle = computed(() => background.value
+  ? { '--profile-background': `url("${background.value}")` }
   : {})
+watch(library, async (next, _, onCleanup) => {
+  background.value = null
+  if (!next) return
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  try {
+    const result = await $fetch<{ background: string | null }>('/api/profile-background', {
+      query: { steamid: next.profile.id }, signal: controller.signal,
+    })
+    if (!controller.signal.aborted) background.value = result.background
+  } catch { /* A biblioteca continua disponível se a Steam não retornar o fundo. */ }
+})
 const changingProfile = ref(false)
 const autoConnect = ref(true)
 const favorites = ref(new Set<number>())

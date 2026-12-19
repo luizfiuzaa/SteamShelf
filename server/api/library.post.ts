@@ -1,6 +1,5 @@
 import type { Library } from '../../shared/types'
 import { parseProfile } from '../utils/profile'
-import { profileBackground } from '../utils/profileBackground'
 import { steamError } from '../utils/steamError'
 
 interface SteamGame {
@@ -48,12 +47,11 @@ export default defineEventHandler(async (event): Promise<Library> => {
   }
   if (!id) fail(404, 'Perfil não encontrado. Confira o link da Steam.')
 
-  const [summary, owned, background] = await Promise.all([
+  const [summary, owned] = await Promise.all([
     steam<{ players: Player[] }>('ISteamUser/GetPlayerSummaries/v2', key, { steamids: id }),
     steam<{ game_count?: number, games?: SteamGame[] }>('IPlayerService/GetOwnedGames/v1', key, {
       steamid: id, include_appinfo: 1, include_played_free_games: 1,
     }),
-    profileBackground(id),
   ])
   const player = summary.players?.[0]
   if (!player) fail(404, 'A Steam não encontrou esse perfil. Confira o SteamID64.')
@@ -64,7 +62,7 @@ export default defineEventHandler(async (event): Promise<Library> => {
     fail(403, 'A Steam ocultou o tempo de jogo. Torne as horas jogadas públicas para usar os filtros.')
   }
   return {
-    profile: { id: player.steamid, name: player.personaname, avatar: player.avatarfull, background },
+    profile: { id: player.steamid, name: player.personaname, avatar: player.avatarfull },
     games: (owned.games ?? []).map(game => ({
       id: game.appid, name: game.name || `App ${game.appid}`,
       minutes: game.playtime_forever!, lastPlayed: game.rtime_last_played || 0,
