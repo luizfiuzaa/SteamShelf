@@ -12,6 +12,12 @@ import type { Game, Library } from '~~/shared/types'
 import type { Filters, Sort, Status } from '~/utils/library'
 import { demo } from '~/data/demo'
 
+const baseURL = useRuntimeConfig().app.baseURL
+const demoOnly = useState('demo-only', () => Boolean(import.meta.prerender))
+useHead({
+  link: [{ rel: 'icon', type: 'image/svg+xml', href: baseURL + 'mark.svg' }],
+  meta: [{ property: 'og:image', content: baseURL + 'sunset.webp' }],
+})
 const library = shallowRef<Library>(demo)
 const profile = computed(() => library.value.profile)
 const favorites = ref(new Set<number>())
@@ -91,7 +97,7 @@ function download(format: 'json' | 'md') {
   <a class="skip" href="#biblioteca">Ir para os jogos</a>
   <header class="top">
     <div class="wrap bar">
-      <div class="brand"><img src="/mark.svg" alt="" width="36" height="32"><span>Steam<b>Shelf</b></span></div>
+      <div class="brand"><img :src="baseURL + 'mark.svg'" alt="" width="36" height="32"><span>Steam<b>Shelf</b></span></div>
       <nav aria-label="Coleção">
         <button :aria-pressed="!filters.favorites" @click="switchPage(false)"><LibraryBig />Biblioteca</button>
         <button :aria-pressed="filters.favorites" @click="switchPage(true)"><Heart />Favoritos</button>
@@ -100,7 +106,7 @@ function download(format: 'json' | 'md') {
         <button class="theme" :aria-label="light ? 'Ativar tema escuro' : 'Ativar tema claro'" @click="light = !light">
           <Moon v-if="light" /><Sun v-else />
         </button>
-        <SteamConnect :current="profile.id" @connect="connect" @disconnect="connect(demo)" />
+        <SteamConnect v-if="!demoOnly" :current="profile.id" @connect="connect" @disconnect="connect(demo)" />
       </div>
     </div>
   </header>

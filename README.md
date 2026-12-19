@@ -1,4 +1,7 @@
-# SteamShelf
+<h1 align="center">
+  <img src="./public/mark.svg" alt="" width="72" height="64"><br>
+  SteamShelf
+</h1>
 
 Aplicação em português para consultar uma biblioteca Steam. Usa Nuxt 4, Vue 3, shadcn-vue, Reka UI e Tailwind CSS. O Nuxt serve a interface e a rota `POST /api/library`.
 
@@ -48,5 +51,20 @@ npm run preview
 ```
 
 Em produção, configure as variáveis no ambiente do servidor e execute `node .output/server/index.mjs`. A consulta real exige um servidor Nuxt. O comando de build não incorpora o arquivo `.env` às configurações privadas de execução.
+
+### Publicar a demonstração no GitHub Pages
+
+O [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) hospeda arquivos estáticos. A demonstração inclui as capas, a busca, os filtros, os favoritos, o sorteio e a exportação. Ela não solicita uma chave nem executa a rota `POST /api/library`. Para consultar perfis reais, publique a aplicação completa em um serviço com suporte ao servidor Node.js e configure `NUXT_STEAM_API_KEY` no servidor.
+
+Em uma conta pessoal, [o Pages para repositórios privados exige GitHub Pro](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site). No plano Free, use um repositório público. O site pode ficar acessível ao público mesmo que o código seja privado.
+
+1. Envie o [workflow de publicação](.github/workflows/pages.yml) e as alterações do aplicativo para a branch `main`.
+2. Em **Settings → Pages → Build and deployment**, selecione **GitHub Actions** em **Source**.
+3. Em **Actions → Publicar demonstração no Pages**, clique em **Run workflow**, selecione `main` e confirme.
+4. Abra o endereço exibido na etapa de publicação. Para este projeto, o endereço padrão é `https://luizfiuzaa.github.io/SteamShelf/`.
+
+Repita o passo 3 para atualizar a demonstração. O workflow executa os testes, usa o [preset do Nuxt para GitHub Pages](https://nuxt.com/deploy/github-pages) e publica somente `.output/public`. Nenhum segredo da Steam é necessário.
+
+## Créditos
 
 A integração usa [ISteamUser](https://partner.steamgames.com/doc/webapi/ISteamUser) e [IPlayerService](https://partner.steamgames.com/doc/webapi/IPlayerService). As capas locais da demonstração vêm da CDN da Steam e pertencem aos respectivos titulares. Para outros jogos o navegador consulta a CDN e tenta a imagem horizontal se faltar a capa vertical. SteamShelf é um projeto independente, sem afiliação com a Valve.

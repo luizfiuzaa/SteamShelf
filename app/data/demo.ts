@@ -41,7 +41,7 @@ const games: [number, string, number][] = [
 ]
 
 export const demo: Library = {
-  profile: { id: 'demo', name: 'PixelFox', avatar: '/fox.svg' },
+  profile: { id: 'demo', name: 'PixelFox', avatar: 'fox.svg' },
   games: games.map(([id, name, minutes], index) => ({
     id, name, minutes, lastPlayed: minutes ? 1767225600 - 86400 * index : 0,
   })),

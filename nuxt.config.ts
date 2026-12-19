@@ -19,9 +19,7 @@ export default defineNuxtConfig({
         { name: 'site-kind', content: 'software' },
         { property: 'og:title', content: 'SteamShelf • Biblioteca de jogos' },
         { property: 'og:description', content: 'Filtre, sorteie e exporte seus jogos da Steam.' },
-        { property: 'og:image', content: '/sunset.webp' },
       ],
-      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/mark.svg' }],
     },
   },
 })
