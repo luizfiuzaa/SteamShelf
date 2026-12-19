@@ -13,6 +13,7 @@ const setup = useState('steam-setup', () => {
 const busy = ref(false)
 const profile = ref(props.currentInput ?? props.current ?? '')
 const apiKey = ref('')
+const hasSavedKey = ref(Boolean(props.current))
 const sameProfile = computed(() => Boolean(props.current && (profile.value.trim() === props.current || profile.value.trim() === props.currentInput)))
 const errorMessage = ref('')
 let request: AbortController | undefined
@@ -30,7 +31,7 @@ async function loadLibrary(auto = false) {
       body: auto ? {} : {
         profile: sameProfile.value && !apiKey.value.trim() ? props.current : profile.value.trim(),
         key: apiKey.value.trim() || undefined,
-        reuseKey: sameProfile.value,
+        reuseKey: hasSavedKey.value,
       },
     })
     apiKey.value = ''
@@ -39,6 +40,7 @@ async function loadLibrary(auto = false) {
     if (request.signal.aborted) return
     errorMessage.value = (error as { data?: { message?: string } }).data?.message
       || 'Falha ao consultar a biblioteca. Verifique sua conexão.'
+    if (errorMessage.value.includes('chave salva não está disponível')) hasSavedKey.value = false
   } finally {
     busy.value = false
     request = undefined
@@ -54,8 +56,9 @@ onMounted(() => { if (props.auto && setup.value.auto) loadLibrary(true) })
     <Input id="steam-profile" v-model="profile" required maxlength="256" placeholder="steamcommunity.com/id/perfil" />
     <template v-if="!setup.hasKey">
       <label for="api-key">Chave da Steam Web API</label>
-      <Input id="api-key" v-model="apiKey" :required="!sameProfile" type="password" autocomplete="off" :placeholder="sameProfile ? 'Manter a chave salva ou inserir outra' : 'Chave de 32 caracteres'" />
-      <p class="help">A chave fica salva criptografada neste navegador até você trocar de conta ou desconectar.</p>
+      <Input id="api-key" v-model="apiKey" :required="!hasSavedKey" type="password" autocomplete="off" :placeholder="hasSavedKey ? '••••••••••••••••••••••••••••••••' : 'Chave de 32 caracteres'" />
+      <p v-if="hasSavedKey" class="help">Chave salva. Ela será usada também para consultar outro perfil. Digite uma nova chave apenas se quiser substituí-la.</p>
+      <p v-else class="help">A chave fica salva criptografada neste navegador até você substituí-la ou desconectar.</p>
       <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">Obter chave na Steam <ExternalLink /></a>
     </template>
     <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>

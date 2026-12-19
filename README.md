@@ -34,7 +34,7 @@ NUXT_STEAM_SESSION_SECRET=
 
 A primeira variável faz o servidor usar a própria chave e ocultar o campo na interface. A segunda é opcional e carrega o perfil ao abrir o site quando as duas estão preenchidas. Esse perfil ficará visível para qualquer visitante da instância. A terceira é obrigatória para guardar chaves pessoais: gere um segredo aleatório de 32 bytes com `node -p "require('node:crypto').randomBytes(32).toString('hex')"` e configure o resultado no `.env` local ou como Secret no ambiente de produção. Mantenha esse segredo estável entre deploys para preservar as sessões.
 
-O formulário envia a chave no corpo de uma requisição POST. O servidor a repassa à Steam no cabeçalho `x-webapi-key`. Após uma consulta bem-sucedida, a chave pessoal é criptografada com AES-256-GCM e armazenada em um cookie HttpOnly restrito à API, com validade de até um ano. Ela é substituída ao trocar de conta ou removida ao desconectar. O segredo de criptografia fica exclusivamente no servidor. A chave não entra no armazenamento local nem nos arquivos exportados. Não envie a chave pelo chat, não versione o arquivo `.env` e use HTTPS fora de localhost. Para uma instância compartilhada com chave configurada, restrinja o acesso e limite as requisições no proxy para proteger sua cota. Evite registrar corpos de requisições.
+O formulário envia a chave no corpo de uma requisição POST. O servidor a repassa à Steam no cabeçalho `x-webapi-key`. Após uma consulta bem-sucedida, a chave pessoal é criptografada com AES-256-GCM e armazenada em um cookie HttpOnly restrito à API, com validade de até um ano. A mesma chave pode ser reutilizada ao trocar de perfil, substituída ao informar outra ou removida ao desconectar. O segredo de criptografia fica exclusivamente no servidor. A chave não entra no armazenamento local nem nos arquivos exportados. Não envie a chave pelo chat, não versione o arquivo `.env` e use HTTPS fora de localhost. Para uma instância compartilhada com chave configurada, restrinja o acesso e limite as requisições no proxy para proteger sua cota. Evite registrar corpos de requisições.
 
 ## Biblioteca
 
@@ -57,7 +57,7 @@ Em produção, configure as variáveis no ambiente do servidor e execute `node .
 
 ### Publicar na Vercel
 
-Importe o repositório como um projeto Nuxt na Vercel. Use Node.js 24, a raiz do repositório e o comando `npm run build`. Mantenha a saída padrão do Nuxt para incluir a função `POST /api/library`. Sem a variável `NUXT_STEAM_API_KEY`, o formulário pede a chave na primeira consulta ou na troca de perfil. Configure uma chave fixa apenas em uma instância com acesso restrito.
+Importe o repositório como um projeto Nuxt na Vercel. Use Node.js 24, a raiz do repositório e o comando `npm run build`. Mantenha a saída padrão do Nuxt para incluir a função `POST /api/library`. Sem a variável `NUXT_STEAM_API_KEY`, o formulário pede a chave na primeira consulta e reutiliza a chave salva ao trocar de perfil. Configure uma chave fixa apenas em uma instância com acesso restrito.
 
 ### Manter o endereço do GitHub Pages
 

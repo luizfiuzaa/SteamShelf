@@ -44,8 +44,7 @@ export default defineEventHandler(async (event): Promise<Library> => {
   if (!fixedKey && !validSessionSecret(secret)) {
     fail(503, 'O servidor ainda não configurou a criptografia da sessão Steam.')
   }
-  const saved = body?.reuseKey === true ? readSession(getCookie(event, 'steam_session') || '', secret) : null
-  const remembered = saved && profile.id === saved.id ? saved : null
+  const remembered = body?.reuseKey === true ? readSession(getCookie(event, 'steam_session') || '', secret) : null
   const key = fixedKey || suppliedKey || remembered?.key
   if (!key && body?.reuseKey) fail(401, 'A chave salva não está disponível. Informe novamente a chave da Steam em Trocar perfil.')
   if (!key || !/^[a-f0-9]{32}$/i.test(key)) fail(400, 'A chave Web API da Steam deve ter 32 caracteres hexadecimais.')
@@ -78,7 +77,7 @@ export default defineEventHandler(async (event): Promise<Library> => {
   if (owned.games?.some(game => typeof game.playtime_forever !== 'number')) {
     fail(403, 'A Steam ocultou o tempo de jogo. Torne as horas jogadas públicas para usar os filtros.')
   }
-  if (!fixedKey && suppliedKey) remember(player.steamid, suppliedKey)
+  if (!fixedKey && (suppliedKey || remembered?.id !== player.steamid)) remember(player.steamid, key)
   return {
     profile: { id: player.steamid, name: player.personaname, avatar: player.avatarfull },
     games: (owned.games ?? []).map(game => ({
