@@ -7,7 +7,7 @@ export default defineNuxtConfig({
   shadcn: { prefix: 'Ui', componentDir: './app/components/ui' },
   css: ['~/assets/css/main.css'],
   vite: { plugins: [tailwindcss()] },
-  runtimeConfig: { steamApiKey: '', steamProfile: '' },
+  runtimeConfig: { steamApiKey: '', steamProfile: '', steamSessionSecret: '' },
   app: {
     head: {
       title: 'SteamShelf • Biblioteca de jogos',

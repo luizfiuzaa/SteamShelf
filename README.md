@@ -29,11 +29,12 @@ Para configurar uma chave fixa no servidor, copie `.env.example` para `.env` na 
 ```dotenv
 NUXT_STEAM_API_KEY=
 NUXT_STEAM_PROFILE=
+NUXT_STEAM_SESSION_SECRET=
 ```
 
-A primeira variável faz o servidor usar a própria chave e ocultar o campo na interface. A segunda é opcional e carrega o perfil ao abrir o site quando as duas estão preenchidas. Esse perfil ficará visível para qualquer visitante da instância.
+A primeira variável faz o servidor usar a própria chave e ocultar o campo na interface. A segunda é opcional e carrega o perfil ao abrir o site quando as duas estão preenchidas. Esse perfil ficará visível para qualquer visitante da instância. A terceira é obrigatória para guardar chaves pessoais: gere um segredo aleatório de 32 bytes com `node -p "require('node:crypto').randomBytes(32).toString('hex')"` e configure o resultado no `.env` local ou como Secret no ambiente de produção. Mantenha esse segredo estável entre deploys para preservar as sessões.
 
-O formulário envia a chave no corpo de uma requisição POST. O servidor a repassa à Steam no cabeçalho `x-webapi-key`. Após uma consulta bem-sucedida, a chave pessoal fica em um cookie HttpOnly restrito à API, com validade de até um ano, e é substituída ao trocar de conta ou removida ao desconectar. Ela não entra no armazenamento local nem nos arquivos exportados. Não envie a chave pelo chat, não versione o arquivo `.env` e use HTTPS fora de localhost. Para uma instância compartilhada com chave configurada, restrinja o acesso e limite as requisições no proxy para proteger sua cota. Evite registrar corpos de requisições.
+O formulário envia a chave no corpo de uma requisição POST. O servidor a repassa à Steam no cabeçalho `x-webapi-key`. Após uma consulta bem-sucedida, a chave pessoal é criptografada com AES-256-GCM e armazenada em um cookie HttpOnly restrito à API, com validade de até um ano. Ela é substituída ao trocar de conta ou removida ao desconectar. O segredo de criptografia fica exclusivamente no servidor. A chave não entra no armazenamento local nem nos arquivos exportados. Não envie a chave pelo chat, não versione o arquivo `.env` e use HTTPS fora de localhost. Para uma instância compartilhada com chave configurada, restrinja o acesso e limite as requisições no proxy para proteger sua cota. Evite registrar corpos de requisições.
 
 ## Biblioteca
 

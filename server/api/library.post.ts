@@ -1,6 +1,7 @@
 import type { Library } from '../../shared/types'
 import { parseProfile } from '../utils/profile'
 import { steamError } from '../utils/steamError'
+import { encryptSession, readSession, validSessionSecret } from '../utils/steamSession'
 
 interface SteamGame {
   appid: number
@@ -38,10 +39,23 @@ export default defineEventHandler(async (event): Promise<Library> => {
   const profile = typeof input === 'string' && parseProfile(input)
   if (!profile) fail(400, 'Informe um SteamID64 de 17 dígitos ou o link completo do perfil da Steam.')
   const suppliedKey = typeof body?.key === 'string' ? body.key.trim() : ''
-  const [savedId, savedKey] = (getCookie(event, 'steam_session') || '').split(':')
-  const rememberedKey = body?.reuseKey === true && profile.id === savedId ? savedKey : ''
-  const key = config.steamApiKey.trim() || suppliedKey || rememberedKey
+  const fixedKey = config.steamApiKey.trim()
+  const secret = config.steamSessionSecret
+  if (!fixedKey && !validSessionSecret(secret)) {
+    fail(503, 'O servidor ainda não configurou a criptografia da sessão Steam.')
+  }
+  const saved = body?.reuseKey === true ? readSession(getCookie(event, 'steam_session') || '', secret) : null
+  const remembered = saved && profile.id === saved.id ? saved : null
+  const key = fixedKey || suppliedKey || remembered?.key
+  if (!key && body?.reuseKey) fail(401, 'A chave salva não está disponível. Informe novamente a chave da Steam em Trocar perfil.')
   if (!key || !/^[a-f0-9]{32}$/i.test(key)) fail(400, 'A chave Web API da Steam deve ter 32 caracteres hexadecimais.')
+
+  function remember(id: string, apiKey: string) {
+    setCookie(event, 'steam_session', encryptSession({ id, key: apiKey }, secret), {
+      httpOnly: true, secure: !import.meta.dev, sameSite: 'strict', path: '/api', maxAge: 365 * 24 * 60 * 60,
+    })
+  }
+  if (!fixedKey && !suppliedKey && remembered?.legacy) remember(remembered.id, remembered.key)
 
   let id = profile.id
   if (profile.slug) {
@@ -64,11 +78,7 @@ export default defineEventHandler(async (event): Promise<Library> => {
   if (owned.games?.some(game => typeof game.playtime_forever !== 'number')) {
     fail(403, 'A Steam ocultou o tempo de jogo. Torne as horas jogadas públicas para usar os filtros.')
   }
-  if (!config.steamApiKey.trim() && suppliedKey) {
-    setCookie(event, 'steam_session', `${player.steamid}:${suppliedKey}`, {
-      httpOnly: true, secure: !import.meta.dev, sameSite: 'strict', path: '/api', maxAge: 365 * 24 * 60 * 60,
-    })
-  }
+  if (!fixedKey && suppliedKey) remember(player.steamid, suppliedKey)
   return {
     profile: { id: player.steamid, name: player.personaname, avatar: player.avatarfull },
     games: (owned.games ?? []).map(game => ({

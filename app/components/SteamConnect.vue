@@ -55,7 +55,7 @@ onMounted(() => { if (props.auto && setup.value.auto) loadLibrary(true) })
     <template v-if="!setup.hasKey">
       <label for="api-key">Chave da Steam Web API</label>
       <Input id="api-key" v-model="apiKey" :required="!sameProfile" type="password" autocomplete="off" :placeholder="sameProfile ? 'Manter a chave salva ou inserir outra' : 'Chave de 32 caracteres'" />
-      <p class="help">A chave fica salva neste navegador até você trocar de conta ou desconectar.</p>
+      <p class="help">A chave fica salva criptografada neste navegador até você trocar de conta ou desconectar.</p>
       <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">Obter chave na Steam <ExternalLink /></a>
     </template>
     <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
