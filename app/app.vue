@@ -8,7 +8,7 @@ import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '~/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
-import type { Game, Library } from '~~/shared/types'
+import type { Game, Library, ProfileBackground } from '~~/shared/types'
 import type { Filters, Sort, Status } from '~/utils/library'
 
 const config = useRuntimeConfig()
@@ -21,6 +21,7 @@ useHead({
 const library = shallowRef<Library>()
 const profile = computed(() => library.value?.profile)
 const background = ref<string | null>(null)
+const backgroundVideo = ref<ProfileBackground['video']>(null)
 const profileInput = ref('')
 const ready = ref(false)
 const refreshing = ref(false)
@@ -36,12 +37,13 @@ interface CachedLibrary {
   library: Library
   input: string
   background: string | null
+  backgroundVideo?: ProfileBackground['video']
 }
 
 function persist() {
   if (!library.value) return
   try {
-    localStorage.setItem(cacheKey, JSON.stringify({ library: library.value, input: profileInput.value, background: background.value }))
+    localStorage.setItem(cacheKey, JSON.stringify({ library: library.value, input: profileInput.value, background: background.value, backgroundVideo: backgroundVideo.value }))
   } catch { /* O navegador pode bloquear ou limitar o armazenamento local. */ }
 }
 
@@ -53,11 +55,12 @@ watch(library, async (next, _, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   try {
-    const result = await $fetch<{ background: string | null }>('/api/profile-background', {
+    const result = await $fetch<ProfileBackground>('/api/profile-background', {
       query: { steamid: next.profile.id }, signal: controller.signal,
     })
     if (!controller.signal.aborted) {
       background.value = result.background
+      backgroundVideo.value = result.video ?? null
       persist()
     }
   } catch { /* A biblioteca continua disponível se a Steam não retornar o fundo. */ }
@@ -94,10 +97,13 @@ function switchPage(showFavorites: boolean) {
   if (filters.favorites !== showFavorites) clearFilters()
   filters.favorites = showFavorites
 }
-function connect(next: Library, input = next.profile.id, cachedBackground: string | null = null) {
+function connect(next: Library, input = next.profile.id, cachedBackground: string | null = null, cachedVideo: ProfileBackground['video'] = null) {
   const switched = profile.value?.id !== next.profile.id
   changingProfile.value = false
-  if (switched) background.value = cachedBackground
+  if (switched) {
+    background.value = cachedBackground
+    backgroundVideo.value = cachedVideo
+  }
   profileInput.value = input
   library.value = next
   lastRefresh = Date.now()
@@ -159,6 +165,7 @@ async function disconnect() {
   library.value = undefined
   profileInput.value = ''
   background.value = null
+  backgroundVideo.value = null
   refreshError.value = ''
   selected.value = undefined
   favorites.value.clear()
@@ -180,7 +187,7 @@ onMounted(() => {
   try {
     const cached: CachedLibrary | null = JSON.parse(localStorage.getItem(cacheKey) || 'null')
     if (cached && /^\d{17}$/.test(cached.library?.profile?.id) && Array.isArray(cached.library.games)) {
-      connect(cached.library, cached.input || cached.library.profile.id, cached.background)
+      connect(cached.library, cached.input || cached.library.profile.id, cached.background, cached.backgroundVideo ?? null)
       void refresh()
     }
   } catch { /* Um cache inválido será substituído na próxima consulta. */ }
@@ -259,6 +266,7 @@ function download(format: 'json' | 'md') {
   <main v-else class="wrap">
     <p v-if="refreshError && !changingProfile" class="help" role="status">{{ refreshError }}</p>
     <section class="profile" :style="profileStyle" aria-label="Perfil da Steam" data-enter>
+      <ProfileBackgroundVideo v-if="backgroundVideo" :key="`${backgroundVideo.webm}:${backgroundVideo.mp4}`" :video="backgroundVideo" />
       <div class="avatar">
         <img v-if="!avatarMissing" :src="profile.avatar" :alt="'Avatar de ' + profile.name" @error="avatarMissing = true">
         <Gamepad2 v-else />
