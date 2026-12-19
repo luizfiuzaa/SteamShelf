@@ -22,7 +22,9 @@ Abra [localhost:3000](http://localhost:3000). A biblioteca só aparece após a c
 2. Na sua instalação de confiança, informe o SteamID64 ou o link do perfil e a chave. Selecione **Carregar biblioteca**. Exemplos de formatos aceitos são `https://steamcommunity.com/id/apelido/` e `https://steamcommunity.com/profiles/76561198000000000/`.
 3. Mantenha o perfil, os detalhes dos jogos e o tempo de jogo visíveis para a consulta. A chave identifica a aplicação e o link identifica o jogador.
 
-Para evitar preencher a chave em cada consulta, copie `.env.example` para `.env` na raiz e reinicie o Nuxt.
+A biblioteca e o perfil ficam salvos no navegador. Ao voltar ao site, o SteamShelf exibe o cache imediatamente e atualiza os dados da Steam. Também consulta atualizações a cada cinco minutos enquanto a página está visível. Use o botão de atualização para consultar na hora; para remover os dados da conta, selecione **Trocar perfil → Desconectar**.
+
+Para configurar uma chave fixa no servidor, copie `.env.example` para `.env` na raiz e reinicie o Nuxt.
 
 ```dotenv
 NUXT_STEAM_API_KEY=
@@ -31,7 +33,7 @@ NUXT_STEAM_PROFILE=
 
 A primeira variável faz o servidor usar a própria chave e ocultar o campo na interface. A segunda é opcional e carrega o perfil ao abrir o site quando as duas estão preenchidas. Esse perfil ficará visível para qualquer visitante da instância.
 
-O formulário envia a chave no corpo de uma requisição POST. O servidor a repassa à Steam no cabeçalho `x-webapi-key`. O aplicativo não persiste a chave digitada, nem a inclui nos arquivos exportados. Não envie a chave pelo chat, não versione o arquivo `.env` e use HTTPS fora de localhost. Para uma instância compartilhada com chave configurada, restrinja o acesso e limite as requisições no proxy para proteger sua cota. Evite registrar corpos de requisições.
+O formulário envia a chave no corpo de uma requisição POST. O servidor a repassa à Steam no cabeçalho `x-webapi-key`. Após uma consulta bem-sucedida, a chave pessoal fica em um cookie HttpOnly restrito à API, com validade de até um ano, e é substituída ao trocar de conta ou removida ao desconectar. Ela não entra no armazenamento local nem nos arquivos exportados. Não envie a chave pelo chat, não versione o arquivo `.env` e use HTTPS fora de localhost. Para uma instância compartilhada com chave configurada, restrinja o acesso e limite as requisições no proxy para proteger sua cota. Evite registrar corpos de requisições.
 
 ## Biblioteca
 
@@ -39,7 +41,7 @@ O formulário envia a chave no corpo de uma requisição POST. O servidor a repa
 - A visualização em lista e a grade mostram 36 itens por vez. O sorteio e a exportação consideram todos os resultados dos filtros, inclusive os que ainda não aparecem na tela.
 - **Sortear outro** evita repetir o jogo anterior quando há alternativas.
 - O Markdown inclui links da loja. O JSON traz perfil, filtros, jogos, minutos e horário da última sessão em segundos Unix, quando disponível.
-- O tema e os IDs de favoritos por perfil são salvos no armazenamento local do navegador.
+- O tema, os IDs de favoritos por perfil, a biblioteca e o fundo do perfil atual são salvos no armazenamento local do navegador.
 
 ## Verificar e publicar
 
@@ -54,7 +56,7 @@ Em produção, configure as variáveis no ambiente do servidor e execute `node .
 
 ### Publicar na Vercel
 
-Importe o repositório como um projeto Nuxt na Vercel. Use Node.js 24, a raiz do repositório e o comando `npm run build`. Mantenha a saída padrão do Nuxt para incluir a função `POST /api/library`. Sem a variável `NUXT_STEAM_API_KEY`, o formulário pede a chave a cada consulta. Configure uma chave fixa apenas em uma instância com acesso restrito.
+Importe o repositório como um projeto Nuxt na Vercel. Use Node.js 24, a raiz do repositório e o comando `npm run build`. Mantenha a saída padrão do Nuxt para incluir a função `POST /api/library`. Sem a variável `NUXT_STEAM_API_KEY`, o formulário pede a chave na primeira consulta ou na troca de perfil. Configure uma chave fixa apenas em uma instância com acesso restrito.
 
 ### Manter o endereço do GitHub Pages
 

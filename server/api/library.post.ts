@@ -32,12 +32,15 @@ export default defineEventHandler(async (event): Promise<Library> => {
   if (getRequestHeader(event, 'content-type')?.split(';')[0] !== 'application/json') {
     fail(415, 'Envie os dados em JSON.')
   }
-  const body = await readBody<{ profile?: unknown, key?: unknown }>(event)
+  const body = await readBody<{ profile?: unknown, key?: unknown, reuseKey?: boolean }>(event)
   const config = useRuntimeConfig(event)
   const input = body?.profile ?? config.steamProfile
   const profile = typeof input === 'string' && parseProfile(input)
   if (!profile) fail(400, 'Informe um SteamID64 de 17 dígitos ou o link completo do perfil da Steam.')
-  const key = config.steamApiKey.trim() || (typeof body?.key === 'string' && body.key.trim())
+  const suppliedKey = typeof body?.key === 'string' ? body.key.trim() : ''
+  const [savedId, savedKey] = (getCookie(event, 'steam_session') || '').split(':')
+  const rememberedKey = body?.reuseKey === true && profile.id === savedId ? savedKey : ''
+  const key = config.steamApiKey.trim() || suppliedKey || rememberedKey
   if (!key || !/^[a-f0-9]{32}$/i.test(key)) fail(400, 'A chave Web API da Steam deve ter 32 caracteres hexadecimais.')
 
   let id = profile.id
@@ -60,6 +63,11 @@ export default defineEventHandler(async (event): Promise<Library> => {
   }
   if (owned.games?.some(game => typeof game.playtime_forever !== 'number')) {
     fail(403, 'A Steam ocultou o tempo de jogo. Torne as horas jogadas públicas para usar os filtros.')
+  }
+  if (!config.steamApiKey.trim() && suppliedKey) {
+    setCookie(event, 'steam_session', `${player.steamid}:${suppliedKey}`, {
+      httpOnly: true, secure: !import.meta.dev, sameSite: 'strict', path: '/api', maxAge: 365 * 24 * 60 * 60,
+    })
   }
   return {
     profile: { id: player.steamid, name: player.personaname, avatar: player.avatarfull },

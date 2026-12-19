@@ -2,7 +2,7 @@
 import {
   ArrowDownUp, ArrowUpRight, Check, ChevronDown, Clock3, Download, FileJson,
   FileText, Gamepad2, Heart, LayoutGrid, LibraryBig, List, Moon, Search, SearchX,
-  Shuffle, Sun, X, CircleDashed,
+  Shuffle, Sun, X, CircleDashed, RefreshCw,
 } from '@lucide/vue'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
@@ -11,7 +11,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import type { Game, Library } from '~~/shared/types'
 import type { Filters, Sort, Status } from '~/utils/library'
 
-const baseURL = useRuntimeConfig().app.baseURL
+const config = useRuntimeConfig()
+const baseURL = config.app.baseURL
+useState('steam-setup', () => ({ hasKey: Boolean(config.steamApiKey), auto: Boolean(config.steamProfile && config.steamApiKey) }))
 useHead({
   link: [{ rel: 'icon', type: 'image/svg+xml', href: baseURL + 'mark.svg' }],
   meta: [{ property: 'og:image', content: baseURL + 'sunset.webp' }],
@@ -19,11 +21,34 @@ useHead({
 const library = shallowRef<Library>()
 const profile = computed(() => library.value?.profile)
 const background = ref<string | null>(null)
+const profileInput = ref('')
+const ready = ref(false)
+const refreshing = ref(false)
+const disconnecting = ref(false)
+const refreshError = ref('')
+const cacheKey = 'steamshelf:library:v1'
+const refreshInterval = 5 * 60 * 1000
+let refreshRequest: AbortController | undefined
+let refreshTimer: ReturnType<typeof setInterval> | undefined
+let lastRefresh = 0
+
+interface CachedLibrary {
+  library: Library
+  input: string
+  background: string | null
+}
+
+function persist() {
+  if (!library.value) return
+  try {
+    localStorage.setItem(cacheKey, JSON.stringify({ library: library.value, input: profileInput.value, background: background.value }))
+  } catch { /* O navegador pode bloquear ou limitar o armazenamento local. */ }
+}
+
 const profileStyle = computed(() => background.value
   ? { '--profile-background': `url("${background.value}")` }
   : {})
 watch(library, async (next, _, onCleanup) => {
-  background.value = null
   if (!next) return
   const controller = new AbortController()
   onCleanup(() => controller.abort())
@@ -31,7 +56,10 @@ watch(library, async (next, _, onCleanup) => {
     const result = await $fetch<{ background: string | null }>('/api/profile-background', {
       query: { steamid: next.profile.id }, signal: controller.signal,
     })
-    if (!controller.signal.aborted) background.value = result.background
+    if (!controller.signal.aborted) {
+      background.value = result.background
+      persist()
+    }
   } catch { /* A biblioteca continua disponível se a Steam não retornar o fundo. */ }
 })
 const changingProfile = ref(false)
@@ -66,10 +94,19 @@ function switchPage(showFavorites: boolean) {
   if (filters.favorites !== showFavorites) clearFilters()
   filters.favorites = showFavorites
 }
-function connect(next: Library) {
+function connect(next: Library, input = next.profile.id, cachedBackground: string | null = null) {
+  const switched = profile.value?.id !== next.profile.id
   changingProfile.value = false
+  if (switched) background.value = cachedBackground
+  profileInput.value = input
   library.value = next
+  lastRefresh = Date.now()
+  refreshError.value = ''
   avatarMissing.value = false
+  persist()
+  if (!switched) return
+  selected.value = undefined
+  modalOpen.value = false
   clearFilters()
   filters.favorites = false
   filters.sort = 'Ordem padrão'
@@ -79,12 +116,53 @@ function connect(next: Library) {
     if (Array.isArray(ids)) favorites.value = new Set(ids)
   } catch { /* O navegador pode bloquear o armazenamento local. */ }
 }
-function disconnect() {
+async function refresh() {
+  if (!profile.value || refreshing.value || changingProfile.value || disconnecting.value) return
+  const current = profile.value.id
+  const controller = new AbortController()
+  refreshRequest = controller
+  refreshing.value = true
+  refreshError.value = ''
+  lastRefresh = Date.now()
+  try {
+    const next = await $fetch<Library>('/api/library', {
+      method: 'POST', signal: controller.signal,
+      body: { profile: current, reuseKey: true },
+    })
+    if (!controller.signal.aborted && profile.value?.id === current) connect(next, profileInput.value)
+  } catch {
+    if (!controller.signal.aborted) refreshError.value = 'Não foi possível atualizar. A biblioteca salva continua disponível. Confira a chave em Trocar perfil ou tente novamente.'
+  } finally {
+    if (refreshRequest === controller) {
+      refreshing.value = false
+      refreshRequest = undefined
+    }
+  }
+}
+
+watch(changingProfile, open => { if (open) refreshRequest?.abort() })
+
+async function disconnect() {
+  if (disconnecting.value) return
+  disconnecting.value = true
+  refreshRequest?.abort()
+  try {
+    await $fetch('/api/disconnect', { method: 'POST' })
+  } catch {
+    refreshError.value = 'Não foi possível desconectar. Tente novamente.'
+    return
+  } finally {
+    disconnecting.value = false
+  }
   autoConnect.value = false
   changingProfile.value = false
   library.value = undefined
+  profileInput.value = ''
+  background.value = null
+  refreshError.value = ''
   selected.value = undefined
   favorites.value.clear()
+  try { localStorage.removeItem(cacheKey) } catch {}
 }
 function toggleFavorite(id: number) {
   if (!profile.value) return
@@ -93,8 +171,27 @@ function toggleFavorite(id: number) {
     localStorage.setItem('favorites:' + profile.value.id, JSON.stringify([...favorites.value]))
   } catch { /* Os favoritos continuam disponíveis nesta sessão. */ }
 }
+function refreshWhenVisible() {
+  if (!document.hidden && Date.now() - lastRefresh >= refreshInterval) void refresh()
+}
+
 onMounted(() => {
   try { light.value = localStorage.getItem('theme') === 'light' } catch {}
+  try {
+    const cached: CachedLibrary | null = JSON.parse(localStorage.getItem(cacheKey) || 'null')
+    if (cached && /^\d{17}$/.test(cached.library?.profile?.id) && Array.isArray(cached.library.games)) {
+      connect(cached.library, cached.input || cached.library.profile.id, cached.background)
+      void refresh()
+    }
+  } catch { /* Um cache inválido será substituído na próxima consulta. */ }
+  ready.value = true
+  refreshTimer = setInterval(refreshWhenVisible, refreshInterval)
+  document.addEventListener('visibilitychange', refreshWhenVisible)
+})
+onBeforeUnmount(() => {
+  refreshRequest?.abort()
+  clearInterval(refreshTimer)
+  document.removeEventListener('visibilitychange', refreshWhenVisible)
 })
 watch(light, value => {
   document.documentElement.classList.toggle('light', value)
@@ -128,6 +225,9 @@ function download(format: 'json' | 'md') {
         <button :aria-pressed="filters.favorites" @click="switchPage(true)"><Heart />Favoritos</button>
       </nav>
       <div class="account">
+        <button v-if="profile" class="theme" :aria-label="refreshing ? 'Atualizando biblioteca' : 'Atualizar biblioteca'" title="Atualizar biblioteca" :disabled="refreshing || disconnecting" @click="refresh">
+          <RefreshCw :class="{ 'animate-spin': refreshing }" />
+        </button>
         <button class="theme" :aria-label="light ? 'Ativar tema escuro' : 'Ativar tema claro'" @click="light = !light">
           <Moon v-if="light" /><Sun v-else />
         </button>
@@ -138,7 +238,8 @@ function download(format: 'json' | 'md') {
           <DialogContent class="steam-modal">
             <DialogTitle>Trocar perfil</DialogTitle>
             <DialogDescription>Consulte outra biblioteca ou atualize os dados do perfil atual.</DialogDescription>
-            <SteamConnect :current="profile.id" @connect="connect" @disconnect="disconnect" />
+            <SteamConnect :current="profile.id" :current-input="profileInput" :disconnecting="disconnecting" @connect="connect" @disconnect="disconnect" />
+            <p v-if="refreshError" class="help" role="alert">{{ refreshError }}</p>
           </DialogContent>
         </Dialog>
       </div>
@@ -151,11 +252,12 @@ function download(format: 'json' | 'md') {
       <div class="login-body">
         <h1>Sua biblioteca Steam</h1>
         <p>Consulte seus jogos, sorteie o próximo e exporte sua lista. O perfil e os detalhes dos jogos devem estar públicos.</p>
-        <SteamConnect :auto="autoConnect" @connect="connect" />
+        <SteamConnect v-if="ready" :auto="autoConnect" @connect="connect" />
       </div>
     </section>
   </main>
   <main v-else class="wrap">
+    <p v-if="refreshError && !changingProfile" class="help" role="status">{{ refreshError }}</p>
     <section class="profile" :style="profileStyle" aria-label="Perfil da Steam" data-enter>
       <div class="avatar">
         <img v-if="!avatarMissing" :src="profile.avatar" :alt="'Avatar de ' + profile.name" @error="avatarMissing = true">
